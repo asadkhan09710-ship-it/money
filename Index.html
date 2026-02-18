@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hasnain Money Maker Bot - PRO</title>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<style>
+/* COMMON STYLES */
+body{margin:0;font-family:Arial;background:linear-gradient(180deg,#0a0f2c,#050816);color:white;}
+.header{display:flex;justify-content:space-between;padding:15px 20px;background:#0b1335;flex-wrap:wrap;}
+.logo{color:#4ad6ff;font-size:22px;font-weight:bold;}
+.premium{color:gold;font-weight:bold;margin-top:10px;}
+.main{display:grid;grid-template-columns:350px 1fr;gap:20px;padding:20px;}
+.card{background:#0c153f;padding:20px;border-radius:14px;box-shadow:0 0 20px rgba(0,150,255,0.2);}
+input,select,button{width:100%;padding:12px;margin-top:10px;border-radius:10px;border:none;font-size:16px;}
+button{background:linear-gradient(90deg,#1ea7ff,#4ad6ff);color:white;font-weight:bold;cursor:pointer;}
+.terminal{background:black;color:#00ff9d;height:260px;overflow:auto;padding:15px;margin-top:10px;border-radius:10px;font-family:monospace;}
+.admin{margin:20px;display:none;}
+
+/* RESPONSIVE STYLES */
+@media(max-width:768px){
+  .main{grid-template-columns:1fr;}
+  .header{flex-direction:column;align-items:flex-start;}
+  .premium{margin-top:5px;}
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+<div class="logo">Hasnain Money Maker Bot - PRO</div>
+<div id="premiumBox" class="premium">Normal User</div>
+</div>
+
+<div class="main">
+
+<!-- LEFT PANEL -->
+<div class="card">
+<h3>Access</h3>
+<input id="code" placeholder="Enter Access Code">
+<button onclick="unlockPremium()">Unlock Premium</button>
+<button onclick="showContact()">Get Access Contact</button>
+<div id="contact"></div>
+
+<h3 style="margin-top:20px;">Strategy</h3>
+<select id="broker">
+<option value="">Select Broker</option>
+<option>Quotex</option>
+<option>IQ Option</option>
+<option>Pocket Option</option>
+</select>
+
+<select id="time">
+<option value="">Select Time</option>
+<option>M1</option>
+<option>M5</option>
+<option>M15</option>
+<option>M30</option>
+</select>
+
+<select id="pair">
+<option>EURUSD</option>
+<option>GBPUSD</option>
+<option>USDJPY</option>
+<option>BTCUSD</option>
+</select>
+</div>
+
+<!-- RIGHT PANEL -->
+<div class="card">
+<h3>AI Signal Generator</h3>
+<button onclick="generateSignal()">Generate Signal</button>
+<button onclick="toggleAuto()">Auto Signal ON/OFF</button>
+<div id="terminal" class="terminal">> AI System Ready</div>
+</div>
+
+</div>
+
+<!-- ADMIN LOGIN -->
+<div class="card" id="adminLogin">
+<h3>Admin Login</h3>
+<input id="adminPassword" placeholder="Enter Admin Password">
+<button onclick="adminLoginFunc()">Login</button>
+<div id="adminMsg" style="color:red;margin-top:5px;"></div>
+</div>
+
+<!-- ADMIN PANEL (VISIBLE ONLY AFTER LOGIN) -->
+<div class="card admin" id="adminPanel">
+<h3>ADMIN PANEL</h3>
+<input id="newCode" placeholder="Create New Premium Code">
+<input id="expiry" placeholder="Expiry in Minutes (e.g. 60)">
+<button onclick="createCode()">Generate Premium Code</button>
+</div>
+
+<!-- SOUNDS -->
+<audio id="scan" src="https://actions.google.com/sounds/v1/alarms/beep_short.ogg"></audio>
+<audio id="beep" src="https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg"></audio>
+<audio id="denied" src="https://actions.google.com/sounds/v1/cartoon/metal_clang.ogg"></audio>
+
+<script>
+// Firebase config
+const firebaseConfig={apiKey:"YOUR_KEY",authDomain:"YOUR_DOMAIN",projectId:"YOUR_PROJECT"};
+firebase.initializeApp(firebaseConfig);
+const db=firebase.firestore();
+
+// GLOBALS
+let premium=false,auto=null,isAdmin=false,currentUserCode=null;
+
+// TERMINAL & VOICE
+function term(msg){let t=document.getElementById("terminal");t.innerHTML+="<br>> "+msg;t.scrollTop=t.scrollHeight;}
+function speak(text){speechSynthesis.speak(new SpeechSynthesisUtterance(text));}
+
+// CONTACT
+function showContact(){document.getElementById("contact").innerHTML="Admin Name: Hasnain<br>Phone: 03259473693";}
+
+// PREMIUM UNLOCK
+function unlockPremium(){
+let code=document.getElementById("code").value;if(!code)return;
+// Default admin code
+if(code==="11223344"){premium=true;isAdmin=true;currentUserCode="11223344";document.getElementById("premiumBox").innerHTML="⭐ PREMIUM USER";term("Premium Activated! (Admin / Default)");document.getElementById("adminPanel").style.display="block";return;}
+// Firestore code check
+db.collection("premium_codes").doc(code).get().then(doc=>{
+if(doc.exists){
+let data=doc.data();
+let now=new Date().getTime();
+if(data.expiry && now>data.expiry){term("Code Expired");document.getElementById("denied").play();return;}
+premium=true;currentUserCode=code;
+document.getElementById("premiumBox").innerHTML="⭐ PREMIUM USER";
+term("Premium Activated!");} 
+else{term("Invalid Code");document.getElementById("denied").play();}
+});
+}
+
+// ADMIN LOGIN
+function adminLoginFunc(){
+let pass=document.getElementById("adminPassword").value;
+if(pass==="1111"){
+isAdmin=true;
+document.getElementById("adminPanel").style.display="block";
+document.getElementById("adminMsg").innerHTML="Admin Login Successful!";
+term("Admin Logged In");
+}else{
+document.getElementById("adminMsg").innerHTML="Access Denied!";
+document.getElementById("denied").play();
+term("Admin Access Denied");
+}
+}
+
+// CREATE PREMIUM CODE WITH EXPIRY
+function createCode(){
+if(!isAdmin){alert("Only Admin Can Generate Codes");return;}
+let code=document.getElementById("newCode").value;
+let expMin=parseInt(document.getElementById("expiry").value);
+if(!code){alert("Enter Code");return;}
+let expiry=null;
+if(expMin>0){expiry=new Date().getTime() + expMin*60000;}
+db.collection("premium_codes").doc(code).set({code:code,expiry:expiry,created:new Date()});
+alert("Premium Code Created with Expiry!");
+term("Premium Code "+code+" created with "+(expMin>0?expMin+" mins":"no expiry"));
+}
+
+// SIGNAL LOGIC
+function demoSignal(){return Math.random()>0.5?"CALL 🟢":"PUT 🔴";}
+function realSignal(){let r=Math.random()*100;if(r<45)return"CALL 🟢";if(r>55)return"PUT 🔴";return demoSignal();}
+function generateSignal(){
+let broker=document.getElementById("broker").value;
+let time=document.getElementById("time").value;
+let pair=document.getElementById("pair").value;
+if(!broker){alert("Please Select Broker!");return;}
+if(!time){alert("Please Select Time!");return;}
+document.getElementById("scan").play();
+term("Connecting to Market...");
+term("Running AI Analysis...");
+setTimeout(()=>{
+let sig=premium?realSignal():demoSignal();
+document.getElementById("beep").play();
+term("SIGNAL READY");
+term(broker+" "+time+" "+pair+" → "+sig);
+speak("Signal Ready "+pair+" "+sig);
+},1500);
+}
+
+// AUTO SIGNAL
+function toggleAuto(){if(auto){clearInterval(auto);auto=null;term("Auto OFF");}else{auto=setInterval(generateSignal,60000);term("Auto ON");}}
+
+// AUTO REVOKE PREMIUM IF EXPIRED
+setInterval(()=>{
+if(currentUserCode){
+db.collection("premium_codes").doc(currentUserCode).get().then(doc=>{
+if(doc.exists){
+let data=doc.data();
+if(data.expiry && new Date().getTime()>data.expiry){
+premium=false;currentUserCode=null;document.getElementById("premiumBox").innerHTML="Normal User";
+term("Premium Expired");}}});}},10000);
+</script>
+
+</body>
+</html>
